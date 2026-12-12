@@ -12,12 +12,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestControllerAdvice
-@ResponseStatus(HttpStatus.NOT_FOUND)
 public class GlobalExceptionHandler {
-
+    @ResponseStatus(HttpStatus.NOT_FOUND)
     @ExceptionHandler(ProductNotFoundException.class)
     public ErrorResponse handleProductNotFound(ProductNotFoundException exception, HttpServletRequest request) {
         return new ErrorResponse(Instant.now(), HttpStatus.NOT_FOUND.value(), "PRODUCT_NOT_FOUND", exception.getMessage(), request.getRequestURI(), null);
@@ -107,5 +109,20 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
+        String errorId = UUID.randomUUID().toString();
+        log.error("Unexpected error [{}] on {}", errorId, request.getRequestURI(), ex); // full stack trace goes to the logs only
+
+        ErrorResponse body = new ErrorResponse(
+                Instant.now(),
+                500,
+                "INTERNAL_ERROR",
+                "Something went wrong. Reference: " + errorId,   // no exception message, no stack trace
+                request.getRequestURI(),
+                null);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 }

@@ -89,7 +89,7 @@ public class ProductController {
     @PatchMapping("/{id}")
     public ProductResponse patchProduct(
             @PathVariable Long id,
-            @RequestBody ProductPatchRequest request) {
+            @Valid @RequestBody ProductPatchRequest request) {
 
         return productService.patchProduct(id, request);
     }

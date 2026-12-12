@@ -59,7 +59,7 @@ public class ProductServiceImpl implements ProductService{
     @Override
     @Transactional
     public ProductResponse updateProduct(Long id, ProductRequest productRequest) {
-        Product product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Product not found with id: "+ id));
+        Product product = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException("Product not found with id: "+ id));
         product.setName(productRequest.getName());
         product.setDescription(productRequest.getDescription());
         product.setPrice(productRequest.getPrice());
@@ -70,8 +70,9 @@ public class ProductServiceImpl implements ProductService{
     }
 
     @Override
-    public ProductResponse patchProduct(Long id, ProductPatchRequest request){
-        Product product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Product not found with id: "+ id));
+    @Transactional
+    public ProductResponse patchProduct(Long id, ProductPatchRequest request) {
+        Product product = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException("Product not found with id: " + id));
         if (request.getName() != null) {
             product.setName(request.getName());
         }
@@ -87,7 +88,8 @@ public class ProductServiceImpl implements ProductService{
         if (request.getStock() != null) {
             product.setStock(request.getStock());
         }
-       Product updatedProduct = productRepository.save(product);
+        product.setUpdatedAt(LocalDateTime.now());
+        Product updatedProduct = productRepository.save(product);
         return mapToResponse(updatedProduct);
     }
     
