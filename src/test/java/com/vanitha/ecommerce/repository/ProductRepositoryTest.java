@@ -1,6 +1,8 @@
 package com.vanitha.ecommerce.repository;
 
 import com.vanitha.ecommerce.entity.Product;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -8,6 +10,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -30,6 +33,9 @@ class ProductRepositoryTest {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private Product createProduct() {
         return Product.builder()
@@ -144,5 +150,60 @@ class ProductRepositoryTest {
         assertEquals(3, result.getTotalElements());
         assertEquals(2, result.getTotalPages());
         assertTrue(result.hasNext());
+    }
+
+    @Test
+    void dirtyChecking_shouldUpdateManagedEntity() {
+        Product product = createProduct();
+        Product savedProduct = productRepository.save(product);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Product managedProduct = productRepository.findById(savedProduct.getId())
+                .orElseThrow();
+
+        managedProduct.setPrice(new BigDecimal("120000.00"));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Product updatedProduct = productRepository.findById(savedProduct.getId())
+                .orElseThrow();
+
+        assertEquals(
+                0,
+                new BigDecimal("120000.00").compareTo(updatedProduct.getPrice())
+        );
+    }
+
+    @Test
+    void shouldPreventConcurrentUpdatesUsingOptimisticLocking() {
+
+        Product product = productRepository.saveAndFlush(
+                createProduct()
+        );
+
+        Long productId = product.getId();
+
+        // Transaction 1 reads the product
+        Product transaction1 = productRepository.findById(productId)
+                .orElseThrow();
+
+        // Transaction 2 reads the same product
+        Product transaction2 = productRepository.findById(productId)
+                .orElseThrow();
+
+        // Transaction 1 updates the product
+        transaction1.setStock(8);
+        productRepository.saveAndFlush(transaction1);
+
+        // Transaction 2 tries to update using the stale version
+        transaction2.setStock(7);
+
+        assertThrows(
+                ObjectOptimisticLockingFailureException.class,
+                () -> productRepository.saveAndFlush(transaction2)
+        );
     }
 }

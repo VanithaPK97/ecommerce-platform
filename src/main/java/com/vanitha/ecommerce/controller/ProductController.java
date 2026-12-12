@@ -1,9 +1,6 @@
 package com.vanitha.ecommerce.controller;
 
-import com.vanitha.ecommerce.dto.PageResponse;
-import com.vanitha.ecommerce.dto.ProductPatchRequest;
-import com.vanitha.ecommerce.dto.ProductRequest;
-import com.vanitha.ecommerce.dto.ProductResponse;
+import com.vanitha.ecommerce.dto.*;
 import com.vanitha.ecommerce.service.ProductService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -103,5 +100,15 @@ public class ProductController {
             @PathVariable Long id) {
 
         productService.deleteProduct(id);
+    }
+
+    @PostMapping("/{id}/purchase")
+    public ResponseEntity<PurchaseResponse> purchaseProduct(
+            @PathVariable Long id,
+            @Valid @RequestBody PurchaseRequest request) {
+
+        return ResponseEntity.ok(
+                productService.purchaseProduct(id, request.quantity())
+        );
     }
 }

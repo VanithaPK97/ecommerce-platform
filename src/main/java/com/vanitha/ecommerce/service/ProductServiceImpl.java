@@ -1,17 +1,14 @@
 package com.vanitha.ecommerce.service;
 
-import com.vanitha.ecommerce.dto.PageResponse;
-import com.vanitha.ecommerce.dto.ProductPatchRequest;
-import com.vanitha.ecommerce.dto.ProductRequest;
-import com.vanitha.ecommerce.dto.ProductResponse;
+import com.vanitha.ecommerce.dto.*;
 import com.vanitha.ecommerce.entity.Product;
 import com.vanitha.ecommerce.exception.ProductNotFoundException;
 import com.vanitha.ecommerce.repository.ProductRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.file.ProviderNotFoundException;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -60,6 +57,7 @@ public class ProductServiceImpl implements ProductService{
     }
 
     @Override
+    @Transactional
     public ProductResponse updateProduct(Long id, ProductRequest productRequest) {
         Product product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Product not found with id: "+ id));
         product.setName(productRequest.getName());
@@ -89,7 +87,7 @@ public class ProductServiceImpl implements ProductService{
         if (request.getStock() != null) {
             product.setStock(request.getStock());
         }
-        Product updatedProduct = productRepository.save(product);
+       Product updatedProduct = productRepository.save(product);
         return mapToResponse(updatedProduct);
     }
     
@@ -102,5 +100,32 @@ public class ProductServiceImpl implements ProductService{
 
     private ProductResponse mapToResponse(Product product) {
         return ProductResponse.builder().id(product.getId()).name(product.getName()).description(product.getDescription()).price(product.getPrice()).stock(product.getStock()).createdAt(product.getCreatedAt()).updatedAt(product.getUpdatedAt()).build();
+    }
+
+    @Override
+    @Transactional
+    public PurchaseResponse purchaseProduct(Long productId, Integer quantity) {
+
+        // Acquire database write lock
+        Product product = productRepository.findByIdForUpdate(productId)
+                .orElseThrow(() ->
+                        new ProductNotFoundException("Product not found"));
+
+        // Validate available stock
+        if (product.getStock() < quantity) {
+            throw new IllegalArgumentException("Insufficient stock");
+        }
+
+        // Update stock
+        product.setStock(product.getStock() - quantity);
+
+        // No save() required because of JPA dirty checking
+        return new PurchaseResponse(
+                product.getId(),
+                product.getName(),
+                quantity,
+                product.getStock(),
+                "Purchase successful"
+        );
     }
 }

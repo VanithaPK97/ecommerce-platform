@@ -1,9 +1,6 @@
 package com.vanitha.ecommerce.service;
 
-import com.vanitha.ecommerce.dto.PageResponse;
-import com.vanitha.ecommerce.dto.ProductPatchRequest;
-import com.vanitha.ecommerce.dto.ProductRequest;
-import com.vanitha.ecommerce.dto.ProductResponse;
+import com.vanitha.ecommerce.dto.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -17,4 +14,5 @@ public interface ProductService {
     ProductResponse patchProduct(Long id, ProductPatchRequest request);
     ProductResponse updateProduct(Long id, ProductRequest productRequest);
     void deleteProduct(long id);
+    PurchaseResponse purchaseProduct(Long productId, Integer quantity);
 }

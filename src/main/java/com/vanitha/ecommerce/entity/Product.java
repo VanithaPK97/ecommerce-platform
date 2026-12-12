@@ -30,4 +30,7 @@ public class Product {
     private LocalDateTime createdAt;
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+    @Version
+    @Column(nullable = false)
+    private Long version;
 }

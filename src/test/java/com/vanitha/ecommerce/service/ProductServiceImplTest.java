@@ -3,6 +3,7 @@ package com.vanitha.ecommerce.service;
 import com.vanitha.ecommerce.dto.PageResponse;
 import com.vanitha.ecommerce.dto.ProductRequest;
 import com.vanitha.ecommerce.dto.ProductResponse;
+import com.vanitha.ecommerce.dto.PurchaseResponse;
 import com.vanitha.ecommerce.entity.Product;
 import com.vanitha.ecommerce.exception.ProductNotFoundException;
 import com.vanitha.ecommerce.repository.ProductRepository;
@@ -186,5 +187,53 @@ public class ProductServiceImplTest {
         when(productRepository.findById(productId)).thenReturn(Optional.of(product));
         productService.deleteProduct(productId);
         verify(productRepository).delete(product);
+    }
+
+    @Test
+    void shouldPurchaseProductSuccessfully() {
+
+        Product product = createProduct();
+        product.setStock(10);
+
+        when(productRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(product));
+
+        PurchaseResponse response =
+                productService.purchaseProduct(1L, 2);
+
+        assertEquals(8, product.getStock());
+        assertEquals(2, response.purchasedQuantity());
+        assertEquals(8, response.remainingStock());
+
+        verify(productRepository).findByIdForUpdate(1L);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenStockIsInsufficient() {
+
+        Product product = createProduct();
+        product.setStock(2);
+
+        when(productRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(product));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.purchaseProduct(1L, 5)
+        );
+
+        assertEquals(2, product.getStock());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenProductDoesNotExist() {
+
+        when(productRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                ProductNotFoundException.class,
+                () -> productService.purchaseProduct(1L, 2)
+        );
     }
 }
