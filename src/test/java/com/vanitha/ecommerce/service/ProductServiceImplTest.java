@@ -5,6 +5,7 @@ import com.vanitha.ecommerce.dto.ProductRequest;
 import com.vanitha.ecommerce.dto.ProductResponse;
 import com.vanitha.ecommerce.dto.PurchaseResponse;
 import com.vanitha.ecommerce.entity.Product;
+import com.vanitha.ecommerce.exception.InsufficientStockException;
 import com.vanitha.ecommerce.exception.ProductNotFoundException;
 import com.vanitha.ecommerce.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
@@ -217,10 +218,12 @@ public class ProductServiceImplTest {
         when(productRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(product));
 
-        assertThrows(
-                IllegalArgumentException.class,
+        InsufficientStockException ex = assertThrows(
+                InsufficientStockException.class,
                 () -> productService.purchaseProduct(1L, 5)
         );
+        assertEquals(5, ex.getRequested());
+        assertEquals(2, ex.getAvailable());
 
         assertEquals(2, product.getStock());
     }

@@ -48,7 +48,7 @@ Create a product:
   "name": "Wireless Mouse",
   "description": "Wireless mouse",
   "price": 799.00,
-  "quantity": 10
+  "stock": 10
 }
 ```
 

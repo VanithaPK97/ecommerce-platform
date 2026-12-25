@@ -2,6 +2,7 @@ package com.vanitha.ecommerce.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -108,6 +109,40 @@ public class GlobalExceptionHandler {
                 null
         );
 
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientStock(
+            InsufficientStockException exception,
+            HttpServletRequest request) {
+
+        ErrorResponse response = new ErrorResponse(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                "INSUFFICIENT_STOCK",
+                exception.getMessage(),
+                request.getRequestURI(),
+                null
+        );
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleLockTimeout(
+            PessimisticLockingFailureException exception,
+            HttpServletRequest request) {
+
+        log.warn("Lock not acquired on {}: {}", request.getRequestURI(), exception.getMessage());
+
+        ErrorResponse response = new ErrorResponse(
+                Instant.now(),
+                HttpStatus.CONFLICT.value(),
+                "RESOURCE_LOCKED",
+                "This product is being updated by another request. Please try again.",
+                request.getRequestURI(),
+                null
+        );
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 

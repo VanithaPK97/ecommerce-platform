@@ -2,6 +2,7 @@ package com.vanitha.ecommerce.service;
 
 import com.vanitha.ecommerce.dto.*;
 import com.vanitha.ecommerce.entity.Product;
+import com.vanitha.ecommerce.exception.InsufficientStockException;
 import com.vanitha.ecommerce.exception.ProductNotFoundException;
 import com.vanitha.ecommerce.repository.ProductRepository;
 import org.springframework.data.domain.Page;
@@ -115,7 +116,7 @@ public class ProductServiceImpl implements ProductService{
 
         // Validate available stock
         if (product.getStock() < quantity) {
-            throw new IllegalArgumentException("Insufficient stock");
+            throw new InsufficientStockException(productId, quantity, product.getStock());
         }
 
         // Update stock

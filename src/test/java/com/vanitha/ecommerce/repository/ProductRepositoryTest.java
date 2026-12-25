@@ -11,6 +11,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -178,6 +180,36 @@ class ProductRepositoryTest {
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED) // turn off the test transaction
+    void dirtyChecking_shouldNotUpdateDetachedEntity() {
+        // save() runs in its own short transaction and commits for real
+        Product savedProduct = productRepository.save(createProduct());
+        Long id = savedProduct.getId();
+
+        try {
+            // findById runs in its own short transaction, which ends straight away,
+            // so the returned object is already DETACHED
+            Product detachedProduct = productRepository.findById(id).orElseThrow();
+
+            assertFalse(entityManager.contains(detachedProduct),
+                    "Entity should be detached outside a transaction");
+
+            // Change only the Java object: no transaction and no persistence context,
+            // so nothing is tracked
+            detachedProduct.setPrice(new BigDecimal("120000.00"));
+
+            // Load a fresh copy from the database
+            Product reloaded = productRepository.findById(id).orElseThrow();
+
+            // The change was never saved
+            assertEquals(0, new BigDecimal("150000.00").compareTo(reloaded.getPrice()));
+        } finally {
+            // No rollback here: this data was really committed, so clean it up
+            productRepository.deleteById(id);
+        }
+    }
+
+    @Test
     void shouldPreventConcurrentUpdatesUsingOptimisticLocking() {
 
         Product product = productRepository.saveAndFlush(
@@ -185,25 +217,28 @@ class ProductRepositoryTest {
         );
 
         Long productId = product.getId();
+        try {
+            // Transaction 1 reads the product
+            Product transaction1 = productRepository.findById(productId)
+                    .orElseThrow();
 
-        // Transaction 1 reads the product
-        Product transaction1 = productRepository.findById(productId)
-                .orElseThrow();
+            // Transaction 2 reads the same product
+            Product transaction2 = productRepository.findById(productId)
+                    .orElseThrow();
+            assertNotSame(transaction1, transaction2); // proves they are two different copies
+            // Transaction 1 updates the product
+            transaction1.setStock(8);
+            productRepository.saveAndFlush(transaction1); // DB version becomes 1
 
-        // Transaction 2 reads the same product
-        Product transaction2 = productRepository.findById(productId)
-                .orElseThrow();
+            // Transaction 2 tries to update using the stale version
+            transaction2.setStock(7); // still holds version 0, which is stale
 
-        // Transaction 1 updates the product
-        transaction1.setStock(8);
-        productRepository.saveAndFlush(transaction1);
-
-        // Transaction 2 tries to update using the stale version
-        transaction2.setStock(7);
-
-        assertThrows(
-                ObjectOptimisticLockingFailureException.class,
-                () -> productRepository.saveAndFlush(transaction2)
-        );
+            assertThrows(
+                    ObjectOptimisticLockingFailureException.class,
+                    () -> productRepository.saveAndFlush(transaction2)
+            );
+        }finally {
+            productRepository.deleteById(productId);
+        }
     }
 }
